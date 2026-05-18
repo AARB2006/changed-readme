@@ -68,16 +68,22 @@ Study Assistant is a JavaFX desktop application for creating and managing flashc
 
 2. **Ensure your MySQL server** is running and accepting connections on `localhost`.
 
-3. **(Optional) Build the project:**
+3. **Build the project:**
 
    ```powershell
-   mvn clean install
+   mvn clean package
    ```
 
 4. **Run the application:**
 
+   **Option A — Maven (development):**
    ```powershell
    mvn javafx:run
+   ```
+
+   **Option B — Executable fat JAR (after building):**
+   ```powershell
+   java -jar target/study-assistant-1.0-SNAPSHOT.jar
    ```
 
    On the first launch, a login screen will appear. Enter your MySQL username and password. The app will automatically create the database, tables, and sample data. Credentials are stored via the Java Preferences API and used for auto-login on future launches.
@@ -122,15 +128,17 @@ Access via the **My Decks** sidebar button.
 
 Displays all your decks in a paginated list (5 per page). Each deck row shows its name and description.
 
-**Actions:**
+**Toolbar controls:**
 
-| Button   | Action                                                                                        |
-|----------|-----------------------------------------------------------------------------------------------|
-| New      | Opens a dialog to create a new deck (name required, description optional)                    |
-| Import   | Import one or more decks from a JSON or CSV file (see [Import & Export](#8-import--export)) |
-| Export   | Select a deck from a dropdown and export it to a JSON or CSV file                            |
-| Open     | Opens the [Deck Detail](#5-deck-detail) view for the selected deck                           |
-| Previous / Next | Navigate between pages                                                                |
+| Control          | Action                                                                                        |
+|------------------|-----------------------------------------------------------------------------------------------|
+| New              | Opens a dialog to create a new deck (name required, description optional)                    |
+| Import           | Opens the Import Cards dialog (see [Import & Export](#8-import--export))                    |
+| Export           | Opens a dialog to export a deck to a JSON or CSV file                                        |
+| Search field     | Filters the deck list by name or description in real time                                    |
+| Sort by          | Sorts the list by **Newest** (default), **Oldest**, or **Name**                             |
+| Open             | Opens the [Deck Detail](#5-deck-detail) view for the selected deck                           |
+| Previous / Next  | Navigate between pages                                                                        |
 
 **Creating a deck:**
 1. Click **New**.
@@ -245,26 +253,61 @@ This allows minor typos, synonym answers, and case/punctuation differences to be
 Accessed via the **Import** and **Export** buttons in My Decks.
 
 **Import:**
-1. Click **Import** and choose a format: **JSON** or **CSV**.
-2. A file chooser opens - select your file.
-3. The app reads the file, creates any new decks and cards found, and reports how many decks were imported.
-4. Decks with a name that already exists in the app are **skipped**.
+
+Clicking **Import** opens a full-screen import dialog with two panels.
+
+*Left panel — deck target and file selection:*
+1. Choose where the imported cards should go:
+   - **Add to Existing Deck** — pick a deck from the dropdown.
+   - **Add to New Deck** — enter a name (required) and an optional description.
+2. Click **IMPORT FROM CSV** or **IMPORT FROM JSON** to open a file chooser and load a file.
+
+*Right panel — card preview table:*
+3. After loading, all cards found in the file appear in a preview table with **QUESTION**, **ANSWER**, and **DIFFICULTY** columns.
+4. Use the checkbox on each row to select which cards to import. The **SELECT ALL** checkbox toggles all rows at once.
+5. Cards whose difficulty was not recognised in the file show **--Select Difficulty--**. A difficulty (**Easy**, **Medium**, or **Hard**) must be assigned to every selected card before importing.
+6. Click **EDIT PREVIEW** to make the question, answer, and difficulty cells editable directly in the table. Click **LOCK PREVIEW** to return to read-only mode.
+7. Click **IMPORT TO SYSTEM** to save the selected cards to the chosen deck. The button is disabled until at least one card is selected.
+8. Click **CANCEL** to discard and return without importing.
+
+> Cards with a blank question or answer are stripped from the preview automatically. All imported cards go into the single deck you chose — deck metadata embedded in the file (e.g. `deck_name`) is used only to pre-fill the new-deck name field, not to create decks automatically.
 
 **Export:**
-1. Click **Export** and choose a format: **JSON** or **CSV**.
-2. Select the deck to export from the dropdown.
-3. A save dialog opens - choose a destination.
-4. The file is written with all cards belonging to that deck.
+1. Click **Export**.
+2. Select the deck to export from the **Choose Deck** dropdown.
+3. Select a file type: **JSON** or **CSV**.
+4. A save dialog opens — choose a destination and file name.
+5. The file is written with all cards belonging to that deck.
+
+Exported JSON files contain a flat array of card objects (`question`, `answer`, `difficulty`). Exported CSV files use the `question,answer,difficulty` column format.
 
 ---
 
 ## Import File Templates
 
+The following formats are accepted by the import dialog. Sample files are available in the `sample-data/` folder.
+
 ### JSON Template
 
-Two formats are accepted:
+Two shapes are accepted:
 
-**Single deck:**
+**Flat card array** (e.g. `sample-with-difficulty.json`, `sample-no-difficulty.json`):
+```json
+[
+  {
+    "question": "What is the question?",
+    "answer": "The answer goes here.",
+    "difficulty": "Easy"
+  },
+  {
+    "question": "Another question?",
+    "answer": "Another answer.",
+    "difficulty": "Medium"
+  }
+]
+```
+
+**Single deck object** (e.g. `sample-deck.json`) — the `deck_name` and `description` fields pre-fill the new-deck form in the import dialog:
 ```json
 {
   "deck_name": "Your Deck Name",
@@ -278,85 +321,61 @@ Two formats are accepted:
     },
     {
       "question": "Another question?",
-      "answer": "Another answer.",
-      "difficulty": "Medium"
-    },
-    {
-      "question": "A harder question?",
-      "answer": "A harder answer.",
-      "difficulty": "Hard"
-    }
-  ]
-}
-```
-
-**Multiple decks (array wrapper):**
-```json
-{
-  "decks": [
-    {
-      "deck_name": "First Deck",
-      "description": "Description for the first deck",
-      "cards": [
-        {
-          "question": "Question 1",
-          "answer": "Answer 1",
-          "difficulty": "Easy"
-        }
-      ]
-    },
-    {
-      "deck_name": "Second Deck",
-      "description": "Description for the second deck",
-      "cards": [
-        {
-          "question": "Question A",
-          "answer": "Answer A",
-          "difficulty": "Hard"
-        }
-      ]
+      "answer": "Another answer."
     }
   ]
 }
 ```
 
 > **Notes:**
-> - `difficulty` must be `"Easy"`, `"Medium"`, or `"Hard"` (case-insensitive). Omitting it defaults to `"Medium"`.
+> - `difficulty` must be `"Easy"`, `"Medium"`, or `"Hard"` (case-insensitive). Unrecognised or missing values are left blank in the preview; the user must assign a difficulty before importing.
 > - `description` and `exported_at` are optional.
-> - Cards with a blank `question` or `answer` are skipped.
-> - Decks whose name already exists in the app are skipped.
+> - Cards with a blank `question` or `answer` are excluded from the preview automatically.
+> - Multi-deck wrapper objects (`{"decks": [...]}`) are **not** supported for import. Each file imports cards into a single target deck chosen in the dialog.
 
 ---
 
 ### CSV Template
 
+Two header formats are accepted:
+
+**With difficulty** (e.g. `sample-with-difficulty.csv`):
 ```csv
-deck_name,description,question,answer,difficulty
-My Deck,Optional description,What is the question?,The answer goes here.,Easy
-My Deck,Optional description,Another question?,Another answer.,Medium
-Second Deck,Another deck,What is 2 + 2?,4,Easy
-Second Deck,Another deck,What is the capital of France?,Paris,Hard
+question,answer,difficulty
+"What is the question?","The answer goes here.",Easy
+"Another question?","Another answer.",Medium
+"A harder question?","A harder answer.",Hard
+```
+
+**Without difficulty** (e.g. `sample-no-difficulty.csv`) — difficulty will be blank in the preview and must be assigned before importing:
+```csv
+question,answer
+"What is the question?","The answer goes here."
+"Another question?","Another answer."
 ```
 
 > **Notes:**
-> - The header row `deck_name,description,question,answer,difficulty` is **required** exactly as shown.
-> - Multiple rows with the same `deck_name` are grouped into one deck.
-> - The `description` only needs to appear once per deck name; all non-blank descriptions for the same deck must match.
-> - `difficulty` must be `Easy`, `Medium`, or `Hard` (case-insensitive). Omitting or leaving blank defaults to `Medium`.
-> - Rows with a blank `question` or `answer` are skipped.
-> - Decks whose name already exists in the app are skipped entirely.
+> - The header row must be exactly `question,answer,difficulty` or `question,answer`.
+> - `difficulty` must be `Easy`, `Medium`, or `Hard` (case-insensitive). Unrecognised or missing values appear as blank in the preview and must be assigned in the dialog.
+> - Rows with a blank `question` or `answer` are excluded from the preview automatically.
+> - There are no `deck_name` or `description` columns — the target deck is chosen in the import dialog.
+> - The CSV parser handles RFC 4180 quoting, UTF-8 BOM, and CRLF line endings.
 
 ---
 
 ## Project Structure
 
 ```text
-studybuddy/
+study-assistant/
 |-- pom.xml
 |-- README.md
 |-- sample-data/
+|   |-- sample-data2.json
 |   |-- sample-deck.json
-|   `-- sample-data2.json
+|   |-- sample-no-difficulty.csv
+|   |-- sample-no-difficulty.json
+|   |-- sample-with-difficulty.csv
+|   `-- sample-with-difficulty.json
 `-- src/main/
     |-- java/com/studyapp/
     |   |-- Launcher.java              # Executable JAR entry point; delegates to Main
@@ -392,8 +411,11 @@ studybuddy/
     |   |   |-- CardJson.java
     |   |   |-- CsvImportExportService.java
     |   |   |-- DeckJson.java
+    |   |   |-- ImportPreview.java
     |   |   |-- JsonImportExportService.java
     |   |   `-- SaveService.java
+    |   |-- util/
+    |   |   `-- UiScale.java
     |   `-- view/
     |       |-- AllCardsPanel.java
     |       |-- CardDetailPanel.java
@@ -401,6 +423,7 @@ studybuddy/
     |       |-- DashboardPanel.java
     |       |-- DeckDetailPanel.java
     |       |-- ExitPanel.java
+    |       |-- ImportDialogPanel.java
     |       |-- MainFrame.java
     |       |-- MyDeckPanel.java
     |       |-- QuestionPanel.java
